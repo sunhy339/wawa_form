@@ -26,16 +26,16 @@ textarea,.model-select,.count-select,.custom-size-grid input{border-radius:var(-
         <a class="active" href="#design"><span>✦</span> 新建设计</a>
         <a href="#library" id="projectLibrary"><span>▦</span> 我的设计 <b id="projectCount">0</b></a>
         <a href="#assets" id="assetLibrary"><span>▧</span> 资产库 <b id="assetCount">0</b></a>
-        <a href="#dolls"><span>♧</span> 尺寸模板</a>
+        <a href="#dolls" id="dollTemplatesLink"><span>♧</span> 尺寸模板</a>
       </nav>
       <div class="sidebar-bottom">
-        <div class="pro-card"><span class="sparkle">✦</span><strong>解锁更多创作</strong><p>生成多视角、配色方案与纸样。</p><button>升级方案 <span>→</span></button></div>
+        <div class="pro-card"><span class="sparkle">✦</span><strong>解锁更多创作</strong><p>生成多视角、配色方案与纸样。</p><button id="upgradeBtn">升级方案 <span>→</span></button></div>
         <div class="profile"><div class="avatar">L</div><div><strong>Lin Studio</strong><small>个人工作室</small></div><span class="dots">•••</span></div>
       </div>
     </aside>
 
     <main class="main-content" id="design">
-      <header class="topbar"><div><span class="eyebrow">NEW PROJECT / 01</span><input class="project-name" id="projectName" value="冬日学院娃衣设计" aria-label="项目名称"><p class="project-hint">可随时修改项目名称，保存后会用于作品记录</p></div><div class="top-actions"><button class="icon-button" title="帮助" aria-label="打开帮助">?</button><button class="outline-button" id="saveBtn">保存草稿</button><button class="primary-button" id="exportBtn">导出设计 <span>↗</span></button></div></header>
+      <header class="topbar"><div><span class="eyebrow">NEW PROJECT / 01</span><input class="project-name" id="projectName" value="冬日学院娃衣设计" aria-label="项目名称"><p class="project-hint">可随时修改项目名称，保存后会用于作品记录</p></div><div class="top-actions"><button class="icon-button" id="helpBtn" title="帮助" aria-label="打开帮助">?</button><button class="outline-button" id="saveBtn">保存草稿</button><button class="primary-button" id="exportBtn">导出设计 <span>↗</span></button></div></header>
       <div class="mode-tabs" role="tablist"><button class="mode-tab active" data-workflow="quick" role="tab" aria-selected="true">快速生成 <small>两张图直接融合</small></button><button class="mode-tab" data-workflow="detailed" role="tab" aria-selected="false">精细设计 <small>解析后逐项修改</small></button></div>
       <div class="stepper"><div class="step active"><span>01</span><div><strong>添加参考</strong><small>现实穿搭 + 娃衣实物</small></div></div><div class="step-line"></div><div class="step"><span>02</span><div><strong>尺寸与风格</strong><small>决定还原程度</small></div></div><div class="step-line"></div><div class="step"><span>03</span><div><strong>生成展示</strong><small>实穿图或海报图</small></div></div></div>
 
@@ -75,7 +75,7 @@ textarea,.model-select,.count-select,.custom-size-grid input{border-radius:var(-
       <footer class="footer-note"><span>MINI FORM / DESIGN SYSTEM 01</span><span>图片仅用于设计灵感与个人创作参考</span></footer>
     </main>
   </div>
-  <div class="asset-drawer hidden" id="assetDrawer"><div class="asset-drawer-head"><div><span class="eyebrow">ASSET LIBRARY</span><h2>资产库</h2></div><button class="remove-button" id="closeAssets" aria-label="关闭资产库">×</button></div><div class="asset-filter"><button class="asset-filter-btn active" data-filter="all">全部</button><button class="asset-filter-btn" data-filter="reference">参考图</button><button class="asset-filter-btn" data-filter="generated">生成图</button></div><div class="asset-grid" id="assetGrid"><div class="asset-empty">还没有保存的资产</div></div></div><div class="project-drawer hidden" id="projectDrawer"><div class="asset-drawer-head"><div><span class="eyebrow">PROJECTS</span><h2>我的设计</h2></div><button class="remove-button" id="closeProjects" aria-label="关闭我的设计">×</button></div><div class="project-list" id="projectList"><div class="asset-empty">还没有保存的设计项目</div></div></div><div class="preview-modal hidden" id="previewModal"><div class="preview-modal-bar"><span>效果预览 · 大图查看</span><button class="remove-button" id="closePreview" aria-label="关闭大图预览">×</button></div><div class="preview-modal-image" id="previewModalImage"></div></div>
+  <div class="asset-drawer hidden" id="assetDrawer"><div class="asset-drawer-head"><div><span class="eyebrow">ASSET LIBRARY</span><h2>资产库</h2></div><button class="remove-button" id="closeAssets" aria-label="关闭资产库">×</button></div><div class="asset-filter"><button class="asset-filter-btn active" data-filter="all">全部</button><button class="asset-filter-btn" data-filter="reference">参考图</button><button class="asset-filter-btn" data-filter="generated">生成图</button></div><div class="asset-grid" id="assetGrid"><div class="asset-empty">还没有保存的资产</div></div></div><div class="project-drawer hidden" id="projectDrawer"><div class="asset-drawer-head"><div><span class="eyebrow">PROJECTS</span><h2>我的设计</h2></div><button class="remove-button" id="closeProjects" aria-label="关闭我的设计">×</button></div><div class="project-list" id="projectList"><div class="asset-empty">还没有保存的设计项目</div></div></div><div class="help-modal hidden" id="helpModal"><div class="help-card"><div class="help-head"><div><span class="eyebrow">QUICK GUIDE</span><h2>Mini Form 使用说明</h2></div><button class="remove-button" id="closeHelp" aria-label="关闭帮助">×</button></div><ol><li>上传现实穿搭参考图，决定服装风格。</li><li>上传娃衣实物参考图，帮助模型理解比例和工艺。</li><li>选择输出类型和生成数量。</li><li>调整穿搭保留度、结构参考度和真实摄影感。</li><li>生成后可在结果组切换、下载或保存到资产库。</li></ol><button class="primary-button" id="helpDone">知道了</button></div></div>
   <script src="app.js"></script>
 </body>
 </html>
