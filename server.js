@@ -11,6 +11,10 @@ const root = __dirname;
 const maxBodySize = 16 * 1024 * 1024;
 const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8'};
 const imageModels = new Set(['gpt-image-2','gpt-image-2.5-flare','gpt-image-2.5-sunburst','gpt-image-2.6-flare','gpt-image-2.6-sunburst']);
+const assetRoot = path.join(root, 'assets-data'); const assetImageRoot = path.join(assetRoot, 'images'); const assetIndex = path.join(assetRoot, 'index.json');
+for (const dir of [assetRoot, assetImageRoot]) fs.mkdirSync(dir, {recursive:true});
+function readAssets() { try { return JSON.parse(fs.readFileSync(assetIndex, 'utf8')); } catch { return []; } }
+function writeAsset(input) { const match = String(input.dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/); if (!match) throw new Error('只支持图片资产'); const id = `${Date.now()}-${Math.random().toString(36).slice(2,8)}`; const extension = match[1].split('/')[1].replace('jpeg','jpg'); const fileName = `${id}.${extension}`; fs.writeFileSync(path.join(assetImageRoot, fileName), Buffer.from(match[2], 'base64')); const asset = {id, name:input.name || fileName, type:input.type || 'reference', category:input.category || input.type || 'reference', tags:Array.isArray(input.tags) ? input.tags.slice(0,12) : [], metadata:input.metadata || {}, fileName, createdAt:new Date().toISOString()}; const assets = readAssets(); assets.unshift(asset); fs.writeFileSync(assetIndex, JSON.stringify(assets.slice(0,500), null, 2)); return asset; }
 
 function sendJson(res, status, body) { res.writeHead(status, {'Content-Type':'application/json; charset=utf-8'}); res.end(JSON.stringify(body)); }
 function requestApi({endpoint, headers, body}) {
@@ -57,13 +61,12 @@ async function generateImage(input) {
 function readBody(req) { return new Promise((resolve, reject) => { let raw = ''; req.on('data', chunk => { raw += chunk; if (raw.length > maxBodySize) reject(new Error('请求图片过大，请选择 10MB 以内的图片')); }); req.on('end', () => resolve(raw)); req.on('error', reject); }); }
 
 const server = http.createServer(async (req, res) => {
+  if (req.method === 'POST' && req.url === '/api/assets') { try { const asset = writeAsset(JSON.parse(await readBody(req) || '{}')); return sendJson(res, 201, {...asset, url:`/assets/${asset.fileName}`}); } catch (error) { return sendJson(res, 400, {error:{message:error.message}}); } }
+  if (req.method === 'GET' && req.url.startsWith('/api/assets')) { const query = new URL(req.url, 'http://localhost').searchParams; const type = query.get('type') || 'all'; const assets = readAssets().filter(asset => type === 'all' || asset.category === type || asset.type === type).map(asset => ({...asset, url:`/assets/${asset.fileName}`})); return sendJson(res, 200, assets); }
+  if (req.method === 'GET' && req.url.startsWith('/assets/')) { const file = path.join(assetImageRoot, path.basename(req.url)); if (!file.startsWith(assetImageRoot) || !fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); } res.writeHead(200, {'Content-Type':mime[path.extname(file)] || 'image/jpeg'}); return fs.createReadStream(file).pipe(res); }
   if (req.method === 'POST' && (req.url === '/api/analyze' || req.url === '/api/generate')) {
-    try {
-      const input = JSON.parse(await readBody(req) || '{}');
-      if (!apiKey) throw new Error('未配置 IMAGE_API_KEY');
-      const result = req.url === '/api/analyze' ? await analyzeReference(input.referenceImage) : await generateImage(input);
-      return sendJson(res, result.status, result.body);
-    } catch (error) { return sendJson(res, 500, {error:{message:error.message}}); }
+    try { const input = JSON.parse(await readBody(req) || '{}'); if (!apiKey) throw new Error('未配置 IMAGE_API_KEY'); const result = req.url === '/api/analyze' ? await analyzeReference(input.referenceImage) : await generateImage(input); return sendJson(res, result.status, result.body); }
+    catch (error) { return sendJson(res, 500, {error:{message:error.message}}); }
   }
   const requested = req.url === '/' ? '/index.html' : req.url.split('?')[0]; const file = path.join(root, requested);
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); return res.end('Not found'); }

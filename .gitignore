@@ -1,5 +1,4 @@
 node_modules/
 .env
 *.log
-.server.pid
-.image-test-response.json
+assets-data/

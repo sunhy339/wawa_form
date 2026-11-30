@@ -1,18 +1,25 @@
 const $ = (selector) => document.querySelector(selector);
 const toast = (message) => { const el = $('#toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
 
+async function loadAssets(filter = 'all') { try { const response = await fetch(`/api/assets?type=${filter}`); const assets = await response.json(); $('#assetCount').textContent = assets.length; $('#assetGrid').innerHTML = assets.length ? assets.map(asset => `<article class="asset-item"><img src="${asset.url}" alt="${asset.name}"><div><strong>${asset.name}</strong><small>${asset.type === 'reference' ? '参考图' : '生成图'} · ${new Date(asset.createdAt).toLocaleDateString('zh-CN')}</small><div class="asset-tags">${(asset.tags || []).map(tag => `<span class="asset-tag">${tag}</span>`).join('')}</div></div></article>`).join('') : '<div class="asset-empty">还没有保存的资产</div>'; } catch { $('#assetGrid').innerHTML = '<div class="asset-empty">资产库暂时无法加载</div>'; } }
+async function saveAsset({dataUrl, type, category, tags = [], name, metadata = {}}) { if (!dataUrl) return; try { await fetch('/api/assets', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({dataUrl, type, category, tags, name, metadata})}); loadAssets(); } catch { toast('资产保存失败，但当前设计仍可继续'); } }
 function setupImageUpload({input, browse, zone, preview, image, name, remove, label}) {
   $(browse).addEventListener('click', () => $(input).click());
   $(zone).addEventListener('click', (event) => { if (event.target.tagName !== 'BUTTON') $(input).click(); });
   $(input).addEventListener('change', () => {
     const file = $(input).files[0]; if (!file) return;
     if (file.size > 10 * 1024 * 1024) return toast('图片不能超过 10MB');
-    const reader = new FileReader(); reader.onload = (event) => { $(image).src = event.target.result; $(name).textContent = file.name; $(preview).classList.remove('hidden'); $(zone).classList.add('hidden'); toast(`${label}已添加`); }; reader.readAsDataURL(file);
+    const reader = new FileReader(); reader.onload = (event) => { $(image).src = event.target.result; $(name).textContent = file.name; $(preview).classList.remove('hidden'); $(zone).classList.add('hidden'); saveAsset({dataUrl:event.target.result, type:'reference', category:label.includes('娃衣') ? 'dollwear-reference' : 'fashion-reference', tags:label.includes('娃衣') ? ['娃衣实物','制作参考'] : ['现实穿搭','灵感'], name:file.name, metadata:{role:label}}); toast(`${label}已添加`); }; reader.readAsDataURL(file);
   });
   $(remove).addEventListener('click', () => { $(preview).classList.add('hidden'); $(zone).classList.remove('hidden'); $(input).value = ''; });
 }
 setupImageUpload({input:'#fileInput', browse:'#browseBtn', zone:'#uploadZone', preview:'#uploadedPreview', image:'#referenceImage', name:'#fileName', remove:'#removeImage', label:'现实穿搭参考图'});
 setupImageUpload({input:'#dollFileInput', browse:'#dollBrowseBtn', zone:'#dollUploadZone', preview:'#dollUploadedPreview', image:'#dollReferenceImage', name:'#dollFileName', remove:'#removeDollImage', label:'娃衣实物参考图'});
+loadAssets();
+function renderAssetFilters() { document.querySelectorAll('.asset-filter-btn').forEach(button => button.addEventListener('click', () => { document.querySelectorAll('.asset-filter-btn').forEach(item => item.classList.remove('active')); button.classList.add('active'); loadAssets(button.dataset.filter); })); }
+renderAssetFilters();
+$('#assetLibrary').addEventListener('click', (event) => { event.preventDefault(); $('#assetDrawer').classList.remove('hidden'); loadAssets(); });
+$('#closeAssets').addEventListener('click', () => $('#assetDrawer').classList.add('hidden'));
 
 $('#analyzeBtn').addEventListener('click', async () => {
   const image = $('#referenceImage').src;
@@ -73,7 +80,7 @@ $('#generateBtn').addEventListener('click', async () => {
     const imageUrl = image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : '');
     if (!response.ok || !imageUrl) throw new Error(result?.error?.message || '生成服务没有返回图片');
     $('#previewStage').style.backgroundImage = `url(${imageUrl})`; $('#previewStage').style.backgroundSize = 'contain'; $('#previewStage').style.backgroundPosition = 'center'; $('#previewStage').style.backgroundColor = '#f7edf1';
-    document.querySelector('.doll-scene').style.display = 'none'; document.querySelector('.stage-grid').style.display = 'none'; toast('设计预览已更新');
+    await saveAsset({dataUrl:imageUrl, type:'generated', category:outputType === 'poster' ? 'poster' : 'generated', tags:[outputType === 'poster' ? '展示海报' : '生成效果', doll, model], name:`娃衣设计-${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}.png`, metadata:{model, outputType, doll}}); toast('设计预览已更新，并保存到资产库');
   } catch (error) { toast(`生成失败：${error.message}`); }
   clearInterval(timer); overlay.classList.add('hidden'); button.innerHTML = '<span>✦</span> 重新生成预览'; button.disabled = false;
 });
