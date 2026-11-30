@@ -1,7 +1,10 @@
 const $ = (selector) => document.querySelector(selector);
 const toast = (message) => { const el = $('#toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
 
+let analysisContext = '';
+let hasAnalyzedBreakdown = false;
 async function loadAssets(filter = 'all') { try { const response = await fetch(`/api/assets?type=${filter}`); const assets = await response.json(); $('#assetCount').textContent = assets.length; $('#assetGrid').innerHTML = assets.length ? assets.map(asset => `<article class="asset-item"><img src="${asset.url}" alt="${asset.name}"><div><strong>${asset.name}</strong><small>${asset.type === 'reference' ? '参考图' : '生成图'} · ${new Date(asset.createdAt).toLocaleDateString('zh-CN')}</small><div class="asset-tags">${(asset.tags || []).map(tag => `<span class="asset-tag">${tag}</span>`).join('')}</div><div class="asset-use-actions"><button data-asset-url="${asset.url}" data-use-as="fashion-reference">用作穿搭参考</button><button data-asset-url="${asset.url}" data-use-as="dollwear-reference">用作娃衣参考</button></div><div class="asset-manage-actions"><button data-asset-edit="${asset.id}" data-asset-name="${asset.name}" data-asset-tags="${(asset.tags || []).join(',')}">编辑</button><button data-asset-delete="${asset.id}">删除</button></div></div></article>`).join('') : '<div class="asset-empty">还没有保存的资产</div>'; } catch { $('#assetGrid').innerHTML = '<div class="asset-empty">资产库暂时无法加载</div>'; } }
+
 async function saveAsset({dataUrl, url, type, category, tags = [], name, metadata = {}}) { if (!dataUrl && !url) return; try { await fetch('/api/assets', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({dataUrl, url, type, category, tags, name, metadata})}); loadAssets(); } catch { toast('资产保存失败，但当前设计仍可继续'); } }
 function setupImageUpload({input, browse, zone, preview, image, name, remove, label}) {
   $(browse).addEventListener('click', () => $(input).click());
@@ -31,7 +34,7 @@ $('#analyzeBtn').addEventListener('click', async () => {
     const result = await response.json(); if (!response.ok) throw new Error(result?.error?.message || '解析失败');
     const text = result.text.replace(/^```json\s*|\s*```$/g, '').trim(); const analysis = JSON.parse(text);
     const garments = analysis.garments || []; $('#analysisEmpty').classList.add('hidden'); $('#garmentList').innerHTML = garments.map((item, index) => `<div class="garment-row"><span class="drag">⠿</span><span class="garment-dot dot-${index % 3 === 0 ? 'black' : index % 3 === 1 ? 'white' : 'grey'}"></span><div><strong contenteditable="true">${item.name || '服装组件'}</strong><small contenteditable="true">${[item.color,item.material,item.silhouette].filter(Boolean).join(' · ')}</small></div><span class="confidence">${Math.round((item.confidence || .8) * 100)}%</span><span>⌄</span></div>`).join('');
-    const style = analysis.overall_style || ''; if (style) $('#description').value = `${$('#description').value}\n整体风格：${style}`; toast(`已解析 ${garments.length} 个服装组件，可直接编辑`);
+    const style = analysis.overall_style || ''; analysisContext = [style, ...(analysis.preserve_suggestions || []), ...(analysis.dollwear_adjustments || [])].filter(Boolean).join('；'); hasAnalyzedBreakdown = true; toast(`已解析 ${garments.length} 个服装组件，可直接编辑`);
   } catch (error) { toast(`解析失败：${error.message}`); }
   button.textContent = '✦ 重新解析'; button.disabled = false;
 });
@@ -39,7 +42,7 @@ $('#analyzeBtn').addEventListener('click', async () => {
 
 $('#description').addEventListener('input', () => { $('.preview-caption strong').textContent = $('#description').value.trim() ? '01 / 学院感皮衣套装' : '01 / 未命名娃衣设计'; });
 document.querySelectorAll('.mode-tab').forEach((tab) => tab.addEventListener('click', () => { document.querySelectorAll('.mode-tab').forEach(item => { item.classList.remove('active'); item.setAttribute('aria-selected','false'); }); tab.classList.add('active'); tab.setAttribute('aria-selected','true'); document.body.classList.toggle('detailed-workflow', tab.dataset.workflow === 'detailed'); }));
-document.querySelectorAll('.output-option').forEach((option) => option.addEventListener('click', () => { document.querySelectorAll('.output-option').forEach(item => item.classList.remove('active')); option.classList.add('active'); }));
+document.querySelectorAll('.output-option').forEach((option) => option.addEventListener('click', () => { option.classList.toggle('active'); if (!document.querySelector('.output-option.active')) option.classList.add('active'); }));
 
 document.querySelectorAll('.range-row input').forEach((range) => range.addEventListener('input', () => { $(`#${range.id.replace('Range','Value')}`).textContent = `${range.value}%`; }));
 
@@ -60,14 +63,14 @@ $('#generateBtn').addEventListener('click', async () => {
   const description = $('#description').value.trim() || '学院风娃衣套装';
   const mode = document.querySelector('.mode-option.active')?.dataset.mode || 'dollwear';
   const fidelity = $('#fidelityRange').value; const realism = $('#realismRange').value;
-  const outputType = document.querySelector('.output-option.active')?.dataset.output || 'wear';
+  const selectedOutputs = [...document.querySelectorAll('.output-option.active')].map(option => option.dataset.output); const outputType = selectedOutputs.join('+') || 'wear';
   const poster = $('#posterToggle').checked;
   const presentation = poster || outputType === 'poster' ? 'Create an editorial product poster composition suitable for fashion social media, with intentional negative space for later typography, premium studio lighting and realistic photography.' : outputType === 'product' ? 'Create a realistic flat lay and product detail photograph.' : 'Create a realistic full body studio photograph of the doll wearing the outfit.';
   const referenceImage = $('#referenceImage').src.startsWith('data:image/') ? $('#referenceImage').src : undefined;
   const dollReferenceImage = $('#dollReferenceImage').src.startsWith('data:image/') ? $('#dollReferenceImage').src : undefined;
   const referenceInstruction = dollReferenceImage ? 'Use the first image as the fashion design reference. Use the second image as the dollwear construction, scale and material realism reference.' : 'Use the fashion reference as the main design reference.';
-  const garmentPrompt = [...document.querySelectorAll('#garmentList .garment-row')].map((row, index) => { const text = row.innerText.replace(/\n/g, ' · '); return `component ${index + 1}: ${text}`; }).join('; ');
-  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${garmentPrompt ? `The editable garment breakdown has priority: ${garmentPrompt}.` : ''} ${referenceInstruction} ${presentation} Real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
+  const garmentPrompt = hasAnalyzedBreakdown ? [...document.querySelectorAll('#garmentList .garment-row')].map((row, index) => { const text = row.innerText.replace(/\n/g, ' · '); return `component ${index + 1}: ${text}`; }).join('; ') : '';
+  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${garmentPrompt ? `The editable garment breakdown has priority: ${garmentPrompt}.` : ''} ${analysisContext ? `Additional analyzed design context: ${analysisContext}.` : ''} ${referenceInstruction} ${presentation} Real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Requested output views: ${selectedOutputs.join(', ')}. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
   const model = $('#modelSelect').value;
   const overlay = $('#generationOverlay'); const stage = $('#generationStage'); const detail = $('#generationDetail'); const progress = $('#generationProgress'); const elapsed = $('#generationElapsed');
   const startedAt = Date.now(); let stageIndex = 0;
@@ -76,14 +79,20 @@ $('#generateBtn').addEventListener('click', async () => {
   overlay.classList.remove('hidden'); $('#generationModel').textContent = $('#modelSelect').selectedOptions[0].textContent; updateStage();
   const timer = setInterval(() => { elapsed.textContent = `已用时 ${Math.floor((Date.now() - startedAt) / 1000)} 秒`; if (stageIndex < stages.length) updateStage(); }, 1000);
   try {
-    const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 180000);
-    const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, model, size:'1024x1024', referenceImage, referenceImages:dollReferenceImage ? [referenceImage, dollReferenceImage] : undefined}), signal:controller.signal}); clearTimeout(timeout);
-    const result = await response.json();
-    const image = result?.data?.[0];
-    const imageUrl = image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : '');
-    if (!response.ok || !imageUrl) throw new Error(result?.error?.message || '生成服务没有返回图片');
-    $('#previewStage').style.backgroundImage = `url(${imageUrl})`; $('#previewStage').style.backgroundSize = 'contain'; $('#previewStage').style.backgroundPosition = 'center'; $('#previewStage').style.backgroundColor = '#f7edf1';
-    const history = JSON.parse(localStorage.getItem('mini-form-generation-history') || '[]'); history.unshift({id:Date.now(), imageUrl, model, outputType, doll, createdAt:new Date().toISOString()}); localStorage.setItem('mini-form-generation-history', JSON.stringify(history.slice(0,30))); await saveAsset({...(imageUrl.startsWith('data:') ? {dataUrl:imageUrl} : {url:imageUrl}), type:'generated', category:outputType === 'poster' ? 'poster' : 'generated', tags:[outputType === 'poster' ? '展示海报' : '生成效果', doll, model], name:`娃衣设计-${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}.png`, metadata:{model, outputType, doll}}); toast('设计预览已更新，并保存到资产库');
+    const count = Number($('#outputCount').value || 1); const generated = [];
+    for (let index = 0; index < count; index += 1) {
+      const currentOutput = selectedOutputs[index % selectedOutputs.length] || 'wear';
+      const currentPrompt = `${prompt} Generate variation ${index + 1} of ${count}. Focus this variation on ${currentOutput}.`;
+      const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 180000);
+      const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:currentPrompt, model, size:'1024x1024', referenceImage, referenceImages:dollReferenceImage ? [referenceImage, dollReferenceImage] : undefined}), signal:controller.signal}); clearTimeout(timeout);
+      const result = await response.json(); const image = result?.data?.[0]; const imageUrl = image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : '');
+      if (!response.ok || !imageUrl) throw new Error(result?.error?.message || `第 ${index + 1} 张图片生成失败`);
+      generated.push({imageUrl, currentOutput});
+      await saveAsset({...(imageUrl.startsWith('data:') ? {dataUrl:imageUrl} : {url:imageUrl}), type:'generated', category:currentOutput === 'poster' ? 'poster' : 'generated', tags:[currentOutput === 'poster' ? '展示海报' : '生成效果', currentOutput, doll, model], name:`娃衣设计-${index + 1}-${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}.png`, metadata:{model, outputType:currentOutput, doll}});
+      progress.style.width = `${Math.round(((index + 1) / count) * 100)}%`; detail.textContent = `已完成 ${index + 1} / ${count} 张`;
+      if (index === 0) { $('#previewStage').style.backgroundImage = `url(${imageUrl})`; $('#previewStage').style.backgroundSize = 'contain'; $('#previewStage').style.backgroundPosition = 'center'; $('#previewStage').style.backgroundColor = '#f7edf1'; document.querySelector('.doll-scene').style.display = 'none'; document.querySelector('.stage-grid').style.display = 'none'; }
+    }
+    const history = JSON.parse(localStorage.getItem('mini-form-generation-history') || '[]'); history.unshift({id:Date.now(), count:generated.length, model, outputType, doll, createdAt:new Date().toISOString()}); localStorage.setItem('mini-form-generation-history', JSON.stringify(history.slice(0,30))); toast(`已生成 ${generated.length} 张图片，并保存到资产库`);
   } catch (error) { toast(error.name === 'AbortError' ? '生成超过 3 分钟仍未完成，请稍后重试或更换模型' : `生成失败：${error.message}`); }
   clearInterval(timer); overlay.classList.add('hidden'); button.innerHTML = '<span>✦</span> 重新生成预览'; button.disabled = false;
 });
