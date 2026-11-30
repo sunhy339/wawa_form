@@ -28,8 +28,12 @@ $('#projectLibrary').addEventListener('click', async (event) => { event.preventD
 $('#closeProjects').addEventListener('click', () => $('#projectDrawer').classList.add('hidden'));
 $('#projectList').addEventListener('click', async (event) => { const button = event.target.closest('[data-open-project]'); if (!button) return; const projects = await (await fetch('/api/projects')).json(); const project = projects.find(item => item.id === button.dataset.openProject); if (!project) return; $('#projectName').value = project.name || ''; $('#description').value = project.description || ''; if (project.doll) document.querySelector(`.doll-option[data-doll="${project.doll}"]`)?.click(); if (project.model) $('#modelSelect').value = project.model; if (project.outfitFidelity) { $('#outfitFidelityRange').value = project.outfitFidelity; $('#outfitFidelityValue').textContent = `${project.outfitFidelity}%`; } if (project.dollwearStructure) { $('#dollwearStructureRange').value = project.dollwearStructure; $('#dollwearStructureValue').textContent = `${project.dollwearStructure}%`; } if (project.realism) { $('#realismRange').value = project.realism; $('#realismValue').textContent = `${project.realism}%`; } localStorage.setItem('mini-form-project-id', project.id); $('#projectDrawer').classList.add('hidden'); toast('项目已打开'); });
 $('#assetLibrary').addEventListener('click', (event) => { event.preventDefault(); $('#assetDrawer').classList.remove('hidden'); loadAssets(); });
-$('#closeAssets').addEventListener('click', () => $('#assetDrawer').classList.add('hidden'));
-$('#assetDrawer').addEventListener('click', (event) => { if (event.target.id === 'assetDrawer') $('#assetDrawer').classList.add('hidden'); });
+document.addEventListener('click', (event) => {
+  const close = event.target.closest('#closeAssets, #closeProjects, #closeHelp, #closePreview');
+  if (close) { const target = close.id.replace('close', '').replace(/^./, letter => letter.toLowerCase()); const map = {assets:'#assetDrawer', projects:'#projectDrawer', help:'#helpModal', preview:'#previewModal'}; if (map[target]) $(map[target]).classList.add('hidden'); }
+  if (event.target.matches('#assetDrawer, #projectDrawer, #helpModal, #previewModal')) event.target.classList.add('hidden');
+});
+
 $('#openPreview').addEventListener('click', () => { const image = $('#previewStage').style.backgroundImage; if (!image) return toast('请先生成一张图片'); $('#previewModalImage').style.backgroundImage = image; $('#previewModal').classList.remove('hidden'); });
 $('#closePreview').addEventListener('click', () => $('#previewModal').classList.add('hidden')); $('#previewModal').addEventListener('click', (event) => { if (event.target.id === 'previewModal') $('#previewModal').classList.add('hidden'); });
 
