@@ -1,0 +1,83 @@
+const $ = (selector) => document.querySelector(selector);
+const toast = (message) => { const el = $('#toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
+
+const fileInput = $('#fileInput');
+$('#browseBtn').addEventListener('click', () => fileInput.click());
+$('#uploadZone').addEventListener('click', (event) => { if (event.target.tagName !== 'BUTTON') fileInput.click(); });
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) return toast('图片不能超过 10MB');
+  const reader = new FileReader();
+  reader.onload = (event) => { $('#referenceImage').src = event.target.result; $('#fileName').textContent = file.name; $('#uploadedPreview').classList.remove('hidden'); $('#uploadZone').classList.add('hidden'); toast('参考图已添加'); };
+  reader.readAsDataURL(file);
+});
+$('#removeImage').addEventListener('click', () => { $('#uploadedPreview').classList.add('hidden'); $('#uploadZone').classList.remove('hidden'); fileInput.value = ''; });
+$('#analyzeBtn').addEventListener('click', async () => {
+  const image = $('#referenceImage').src;
+  if (!image.startsWith('data:image/')) return toast('请先上传参考图');
+  const button = $('#analyzeBtn'); button.textContent = '◌ 解析中…'; button.disabled = true;
+  try {
+    const response = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({referenceImage:image})});
+    const result = await response.json(); if (!response.ok) throw new Error(result?.error?.message || '解析失败');
+    const text = result.text.replace(/^```json\s*|\s*```$/g, '').trim(); const analysis = JSON.parse(text);
+    const garments = analysis.garments || []; $('#analysisEmpty').classList.add('hidden'); $('#garmentList').innerHTML = garments.map((item, index) => `<div class="garment-row"><span class="drag">⠿</span><span class="garment-dot dot-${index % 3 === 0 ? 'black' : index % 3 === 1 ? 'white' : 'grey'}"></span><div><strong contenteditable="true">${item.name || '服装组件'}</strong><small contenteditable="true">${[item.color,item.material,item.silhouette].filter(Boolean).join(' · ')}</small></div><span class="confidence">${Math.round((item.confidence || .8) * 100)}%</span><span>⌄</span></div>`).join('');
+    const style = analysis.overall_style || ''; if (style) $('#description').value = `${$('#description').value}\n整体风格：${style}`; toast(`已解析 ${garments.length} 个服装组件，可直接编辑`);
+  } catch (error) { toast(`解析失败：${error.message}`); }
+  button.textContent = '✦ 重新解析'; button.disabled = false;
+});
+
+
+$('#description').addEventListener('input', () => { $('.preview-caption strong').textContent = $('#description').value.trim() ? '01 / 学院感皮衣套装' : '01 / 未命名娃衣设计'; });
+document.querySelectorAll('.mode-option').forEach((option) => option.addEventListener('click', () => { document.querySelectorAll('.mode-option').forEach(item => item.classList.remove('active')); option.classList.add('active'); }));
+document.querySelectorAll('.range-row input').forEach((range) => range.addEventListener('input', () => { $(`#${range.id.replace('Range','Value')}`).textContent = `${range.value}%`; }));
+
+document.querySelectorAll('.doll-option').forEach((option) => option.addEventListener('click', () => {
+  document.querySelectorAll('.doll-option').forEach((item) => item.classList.remove('active')); option.classList.add('active');
+  const doll = option.dataset.doll;
+  const names = {'1/6':'1/6 娃 · 标准女体','1/12':'1/12 娃 · 标准女体','BJD':'BJD · 自定义模板'};
+  $('#dollName').textContent = names[doll];
+  const measurements = {'1/6':['15.0 cm','7.8 cm','6.4 cm'],'1/12':['7.5 cm','3.9 cm','3.2 cm'],'BJD':['自定义','自定义','自定义']};
+  $('#chest').textContent = measurements[doll][0]; $('#length').textContent = measurements[doll][1]; $('#skirtLength').textContent = measurements[doll][2];
+  toast(`已切换至 ${doll} 尺寸模板`);
+}));
+
+document.querySelectorAll('.view-switcher button').forEach((button) => button.addEventListener('click', () => { document.querySelectorAll('.view-switcher button').forEach((item) => item.classList.remove('active')); button.classList.add('active'); toast(`${button.textContent}视图将在生成后更新`); }));
+$('#generateBtn').addEventListener('click', async () => {
+  const button = $('#generateBtn');
+  const doll = document.querySelector('.doll-option.active')?.dataset.doll || '1/6';
+  const description = $('#description').value.trim() || '学院风娃衣套装';
+  const mode = document.querySelector('.mode-option.active')?.dataset.mode || 'dollwear';
+  const fidelity = $('#fidelityRange').value; const realism = $('#realismRange').value; const poster = $('#posterToggle').checked;
+  const presentation = poster ? 'Create an editorial product poster composition suitable for fashion social media, with intentional negative space for later typography, premium studio lighting and realistic photography.' : 'Create a realistic studio product photograph.';
+  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${presentation} Full body, front view, real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
+  const model = $('#modelSelect').value;
+  const referenceImage = $('#referenceImage').src.startsWith('data:image/') ? $('#referenceImage').src : undefined;
+  button.innerHTML = '<span>◌</span> 正在生成预览…'; button.disabled = true;
+  try {
+    const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, model, size:'1024x1024', referenceImage})});
+    const result = await response.json();
+    const image = result?.data?.[0];
+    const imageUrl = image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : '');
+    if (!response.ok || !imageUrl) throw new Error(result?.error?.message || '生成服务没有返回图片');
+    $('#previewStage').style.backgroundImage = `url(${imageUrl})`; $('#previewStage').style.backgroundSize = 'cover'; $('#previewStage').style.backgroundPosition = 'center';
+    document.querySelector('.doll-scene').style.display = 'none'; document.querySelector('.stage-grid').style.display = 'none'; toast('设计预览已更新');
+  } catch (error) { toast(`生成失败：${error.message}`); }
+  button.innerHTML = '<span>✦</span> 重新生成预览'; button.disabled = false;
+});
+$('#saveBtn').addEventListener('click', () => {
+  const saved = JSON.parse(localStorage.getItem('mini-form-designs') || '[]');
+  const doll = document.querySelector('.doll-option.active')?.dataset.doll || '1/6';
+  saved.unshift({id: Date.now(), title: $('.preview-caption strong').textContent, description: $('#description').value, doll, model: $('#modelSelect').value, savedAt: new Date().toISOString()});
+  localStorage.setItem('mini-form-designs', JSON.stringify(saved.slice(0, 30)));
+  toast('已保存到本机设计记录');
+});
+$('#exportBtn').addEventListener('click', () => toast('导出功能将在接入生成服务后可用'));
+$('#downloadBtn').addEventListener('click', () => toast('尺寸表下载已准备（Demo）'));
+$('#customSize').addEventListener('click', () => toast('自定义尺寸面板将在下一版开放'));
+$('#manageDolls').addEventListener('click', () => toast('尺寸模板管理将在下一版开放'));
+$('#colorBtn').addEventListener('click', () => toast('配色方案将在生成服务接入后开放'));
+$('#editBreakdown').addEventListener('click', () => toast('点击下方组件可编辑拆解信息'));
+$('#addGarment').addEventListener('click', () => {
+  const row = document.createElement('div'); row.className = 'garment-row'; row.innerHTML = '<span class="drag">⠿</span><span class="garment-dot dot-white"></span><div><strong>新服装组件</strong><small>点击编辑材质与结构</small></div><span class="confidence">—</span><span>⌄</span>'; $('#garmentList').appendChild(row); toast('已添加服装组件');
+});
