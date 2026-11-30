@@ -25,12 +25,14 @@ function requestApi({endpoint, headers, body}) {
   });
 }
 function extractResponseText(body) { if (body.output_text) return body.output_text; return (body.output || []).flatMap(item => item.content || []).map(item => item.text || '').join(''); }
-function makeMultipart(fields, image) {
+function makeMultipart(fields, images) {
   const boundary = `----mini-form-${Date.now()}`; const chunks = [];
   for (const [name, value] of Object.entries(fields)) chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`));
-  const match = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/); if (!match) throw new Error('参考图格式不受支持，请重新上传 PNG 或 JPG');
-  const extension = match[1].split('/')[1].replace('jpeg','jpg');
-  chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="reference.${extension}"\r\nContent-Type: ${match[1]}\r\n\r\n`)); chunks.push(Buffer.from(match[2], 'base64')); chunks.push(Buffer.from('\r\n'));
+  images.filter(Boolean).forEach((image, index) => {
+    const match = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/); if (!match) throw new Error('参考图格式不受支持，请重新上传 PNG 或 JPG');
+    const extension = match[1].split('/')[1].replace('jpeg','jpg');
+    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="reference-${index + 1}.${extension}"\r\nContent-Type: ${match[1]}\r\n\r\n`)); chunks.push(Buffer.from(match[2], 'base64')); chunks.push(Buffer.from('\r\n'));
+  });
   chunks.push(Buffer.from(`--${boundary}--\r\n`)); return {body:Buffer.concat(chunks), boundary};
 }
 async function analyzeReference(referenceImage) {
@@ -44,8 +46,9 @@ async function analyzeReference(referenceImage) {
 async function generateImage(input) {
   if (!apiKey) throw new Error('未配置 IMAGE_API_KEY');
   const selectedModel = imageModels.has(input.model) ? input.model : defaultImageModel;
-  if (input.referenceImage) {
-    const multipart = makeMultipart({model:selectedModel, prompt:input.prompt, size:input.size || '1024x1024'}, input.referenceImage);
+  if (input.referenceImages?.length || input.referenceImage) {
+    const images = input.referenceImages?.length ? input.referenceImages : [input.referenceImage];
+    const multipart = makeMultipart({model:selectedModel, prompt:input.prompt, size:input.size || '1024x1024'}, images);
     return requestApi({endpoint:'/images/edits', headers:{'Authorization':`Bearer ${apiKey}`,'Content-Type':`multipart/form-data; boundary=${multipart.boundary}`,'Content-Length':multipart.body.length}, body:multipart.body});
   }
   const body = JSON.stringify({model:selectedModel, prompt:input.prompt, size:input.size || '1024x1024'});

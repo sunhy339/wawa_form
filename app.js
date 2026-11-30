@@ -1,18 +1,19 @@
 const $ = (selector) => document.querySelector(selector);
 const toast = (message) => { const el = $('#toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2200); };
 
-const fileInput = $('#fileInput');
-$('#browseBtn').addEventListener('click', () => fileInput.click());
-$('#uploadZone').addEventListener('click', (event) => { if (event.target.tagName !== 'BUTTON') fileInput.click(); });
-fileInput.addEventListener('change', () => {
-  const file = fileInput.files[0];
-  if (!file) return;
-  if (file.size > 10 * 1024 * 1024) return toast('图片不能超过 10MB');
-  const reader = new FileReader();
-  reader.onload = (event) => { $('#referenceImage').src = event.target.result; $('#fileName').textContent = file.name; $('#uploadedPreview').classList.remove('hidden'); $('#uploadZone').classList.add('hidden'); toast('参考图已添加'); };
-  reader.readAsDataURL(file);
-});
-$('#removeImage').addEventListener('click', () => { $('#uploadedPreview').classList.add('hidden'); $('#uploadZone').classList.remove('hidden'); fileInput.value = ''; });
+function setupImageUpload({input, browse, zone, preview, image, name, remove, label}) {
+  $(browse).addEventListener('click', () => $(input).click());
+  $(zone).addEventListener('click', (event) => { if (event.target.tagName !== 'BUTTON') $(input).click(); });
+  $(input).addEventListener('change', () => {
+    const file = $(input).files[0]; if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return toast('图片不能超过 10MB');
+    const reader = new FileReader(); reader.onload = (event) => { $(image).src = event.target.result; $(name).textContent = file.name; $(preview).classList.remove('hidden'); $(zone).classList.add('hidden'); toast(`${label}已添加`); }; reader.readAsDataURL(file);
+  });
+  $(remove).addEventListener('click', () => { $(preview).classList.add('hidden'); $(zone).classList.remove('hidden'); $(input).value = ''; });
+}
+setupImageUpload({input:'#fileInput', browse:'#browseBtn', zone:'#uploadZone', preview:'#uploadedPreview', image:'#referenceImage', name:'#fileName', remove:'#removeImage', label:'现实穿搭参考图'});
+setupImageUpload({input:'#dollFileInput', browse:'#dollBrowseBtn', zone:'#dollUploadZone', preview:'#dollUploadedPreview', image:'#dollReferenceImage', name:'#dollFileName', remove:'#removeDollImage', label:'娃衣实物参考图'});
+
 $('#analyzeBtn').addEventListener('click', async () => {
   const image = $('#referenceImage').src;
   if (!image.startsWith('data:image/')) return toast('请先上传参考图');
@@ -29,7 +30,9 @@ $('#analyzeBtn').addEventListener('click', async () => {
 
 
 $('#description').addEventListener('input', () => { $('.preview-caption strong').textContent = $('#description').value.trim() ? '01 / 学院感皮衣套装' : '01 / 未命名娃衣设计'; });
-document.querySelectorAll('.mode-option').forEach((option) => option.addEventListener('click', () => { document.querySelectorAll('.mode-option').forEach(item => item.classList.remove('active')); option.classList.add('active'); }));
+document.querySelectorAll('.mode-tab').forEach((tab) => tab.addEventListener('click', () => { document.querySelectorAll('.mode-tab').forEach(item => { item.classList.remove('active'); item.setAttribute('aria-selected','false'); }); tab.classList.add('active'); tab.setAttribute('aria-selected','true'); document.body.classList.toggle('detailed-workflow', tab.dataset.workflow === 'detailed'); }));
+document.querySelectorAll('.output-option').forEach((option) => option.addEventListener('click', () => { document.querySelectorAll('.output-option').forEach(item => item.classList.remove('active')); option.classList.add('active'); }));
+
 document.querySelectorAll('.range-row input').forEach((range) => range.addEventListener('input', () => { $(`#${range.id.replace('Range','Value')}`).textContent = `${range.value}%`; }));
 
 document.querySelectorAll('.doll-option').forEach((option) => option.addEventListener('click', () => {
@@ -48,14 +51,18 @@ $('#generateBtn').addEventListener('click', async () => {
   const doll = document.querySelector('.doll-option.active')?.dataset.doll || '1/6';
   const description = $('#description').value.trim() || '学院风娃衣套装';
   const mode = document.querySelector('.mode-option.active')?.dataset.mode || 'dollwear';
-  const fidelity = $('#fidelityRange').value; const realism = $('#realismRange').value; const poster = $('#posterToggle').checked;
-  const presentation = poster ? 'Create an editorial product poster composition suitable for fashion social media, with intentional negative space for later typography, premium studio lighting and realistic photography.' : 'Create a realistic studio product photograph.';
-  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${presentation} Full body, front view, real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
-  const model = $('#modelSelect').value;
+  const fidelity = $('#fidelityRange').value; const realism = $('#realismRange').value;
+  const outputType = document.querySelector('.output-option.active')?.dataset.output || 'wear';
+  const poster = $('#posterToggle').checked;
+  const presentation = poster || outputType === 'poster' ? 'Create an editorial product poster composition suitable for fashion social media, with intentional negative space for later typography, premium studio lighting and realistic photography.' : outputType === 'product' ? 'Create a realistic flat lay and product detail photograph.' : 'Create a realistic full body studio photograph of the doll wearing the outfit.';
   const referenceImage = $('#referenceImage').src.startsWith('data:image/') ? $('#referenceImage').src : undefined;
+  const dollReferenceImage = $('#dollReferenceImage').src.startsWith('data:image/') ? $('#dollReferenceImage').src : undefined;
+  const referenceInstruction = dollReferenceImage ? 'Use the first image as the fashion design reference. Use the second image as the dollwear construction, scale and material realism reference.' : 'Use the fashion reference as the main design reference.';
+  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${referenceInstruction} ${presentation} Real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
+  const model = $('#modelSelect').value;
   button.innerHTML = '<span>◌</span> 正在生成预览…'; button.disabled = true;
   try {
-    const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, model, size:'1024x1024', referenceImage})});
+    const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, model, size:'1024x1024', referenceImage, referenceImages:dollReferenceImage ? [referenceImage, dollReferenceImage] : undefined})});
     const result = await response.json();
     const image = result?.data?.[0];
     const imageUrl = image?.url || (image?.b64_json ? `data:image/png;base64,${image.b64_json}` : '');
