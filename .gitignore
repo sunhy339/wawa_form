@@ -4,3 +4,5 @@ node_modules/
 .server.pid
 .image-test-response.json
 assets-data/
+.vite.pid
+dist/
