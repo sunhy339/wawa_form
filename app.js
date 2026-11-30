@@ -125,7 +125,7 @@ $('#downloadBtn').addEventListener('click', () => { const rows = [['部位','成
 $('#customSize').addEventListener('click', () => $('#customSizePanel').classList.toggle('hidden'));
 $('#applyCustomSize').addEventListener('click', () => { const chest = Number($('#customChest').value) || 14.2; const waist = Number($('#customWaist').value) || 12.5; const hip = Number($('#customHip').value) || 15.1; $('#dollName').textContent = `自定义娃体 · 胸 ${chest} / 腰 ${waist} / 臀 ${hip} cm`; $('#chest').textContent = `${(chest + .8).toFixed(1)} cm`; $('#length').textContent = `${(chest * .52).toFixed(1)} cm`; toast('自定义尺寸已应用'); });
 $('#manageDolls').addEventListener('click', () => { $('#customSizePanel').classList.remove('hidden'); $('#customSizePanel').scrollIntoView({behavior:'smooth', block:'center'}); toast('已打开尺寸模板编辑'); });
-$('#colorBtn').addEventListener('click', () => $('#palettePanel').classList.toggle('hidden'));
+if ($('#colorBtn')) $('#colorBtn').addEventListener('click', () => $('#palettePanel').classList.toggle('hidden'));
 document.querySelectorAll('[data-palette]').forEach(button => button.addEventListener('click', () => { $('#description').value = `${$('#description').value}\n配色方向：${button.dataset.palette}`.trim(); toast(`已选择 ${button.dataset.palette}`); }));
 $('#editBreakdown').addEventListener('click', () => { document.querySelectorAll('#garmentList strong, #garmentList small').forEach(item => item.contentEditable = 'true'); $('#garmentList').classList.add('editing'); toast('组件已进入编辑状态，点击文字即可修改'); });
 $('#addGarment').addEventListener('click', () => {
