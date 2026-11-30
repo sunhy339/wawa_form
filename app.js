@@ -21,6 +21,7 @@ setupImageUpload({input:'#dollFileInput', browse:'#dollBrowseBtn', zone:'#dollUp
 loadAssets();
 function renderAssetFilters() { document.querySelectorAll('.asset-filter-btn').forEach(button => button.addEventListener('click', () => { document.querySelectorAll('.asset-filter-btn').forEach(item => item.classList.remove('active')); button.classList.add('active'); loadAssets(button.dataset.filter); })); }
 renderAssetFilters();
+$('#projectLibrary').addEventListener('click', async (event) => { event.preventDefault(); const response = await fetch('/api/projects'); const projects = await response.json(); $('#projectCount').textContent = projects.length; toast(projects.length ? `已有 ${projects.length} 个设计项目` : '还没有保存的设计项目'); });
 $('#assetLibrary').addEventListener('click', (event) => { event.preventDefault(); $('#assetDrawer').classList.remove('hidden'); loadAssets(); });
 $('#closeAssets').addEventListener('click', () => $('#assetDrawer').classList.add('hidden'));
 $('#resultStrip').addEventListener('click', (event) => { const thumb = event.target.closest('[data-result-index]'); if (!thumb) return; const item = window.miniFormResults?.[Number(thumb.dataset.resultIndex)]; if (!item) return; $('#previewStage').style.backgroundImage = `url(${item.imageUrl})`; document.querySelectorAll('.result-thumb').forEach(button => button.classList.remove('active')); thumb.classList.add('active'); });
@@ -100,12 +101,10 @@ $('#generateBtn').addEventListener('click', async () => {
   } catch (error) { toast(error.name === 'AbortError' ? '生成超过 3 分钟仍未完成，请稍后重试或更换模型' : `生成失败：${error.message}`); }
   clearInterval(timer); overlay.classList.add('hidden'); button.innerHTML = '<span>✦</span> 重新生成预览'; button.disabled = false;
 });
-$('#saveBtn').addEventListener('click', () => {
-  const saved = JSON.parse(localStorage.getItem('mini-form-designs') || '[]');
-  const doll = document.querySelector('.doll-option.active')?.dataset.doll || '1/6';
-  saved.unshift({id: Date.now(), title: projectName, description: $('#description').value, doll, model: $('#modelSelect').value, outfitFidelity:$('#outfitFidelityRange').value, dollwearStructure:$('#dollwearStructureRange').value, savedAt: new Date().toISOString()});
-  localStorage.setItem('mini-form-designs', JSON.stringify(saved.slice(0, 30)));
-  toast('已保存到本机设计记录');
+$('#saveBtn').addEventListener('click', async () => {
+  const projectName = $('#projectName').value.trim() || `未命名设计 ${new Date().toLocaleDateString('zh-CN')}`;
+  const project = {id:localStorage.getItem('mini-form-project-id') || undefined, name:projectName, description:$('#description').value, doll:document.querySelector('.doll-option.active')?.dataset.doll || '1/6', model:$('#modelSelect').value, workflow:document.querySelector('.mode-tab.active')?.dataset.workflow || 'quick', outputCount:Number($('#outputCount').value), outputTypes:[...document.querySelectorAll('.output-option.active')].map(item => item.dataset.output), outfitFidelity:$('#outfitFidelityRange').value, dollwearStructure:$('#dollwearStructureRange').value, realism:$('#realismRange').value, referenceNames:[$('#fileName').textContent, $('#dollFileName').textContent], updatedFromHistory:JSON.parse(localStorage.getItem('mini-form-generation-history') || '[]').slice(0,10)};
+  try { const response = await fetch('/api/projects', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(project)}); const saved = await response.json(); localStorage.setItem('mini-form-project-id', saved.id); toast('项目已保存'); } catch { toast('项目保存失败，请稍后重试'); }
 });
 $('#exportBtn').addEventListener('click', async () => { const image = $('#previewStage').style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1]; if (!image) return toast('请先生成一张图片'); const response = await fetch(image); const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `mini-form-${Date.now()}.png`; link.click(); URL.revokeObjectURL(link.href); toast('生成图已下载'); });
 
