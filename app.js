@@ -110,11 +110,13 @@ $('#saveBtn').addEventListener('click', async () => {
 });
 $('#exportBtn').addEventListener('click', async () => { const image = $('#previewStage').style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1]; if (!image) return toast('请先生成一张图片'); const response = await fetch(image); const blob = await response.blob(); const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `mini-form-${Date.now()}.png`; link.click(); URL.revokeObjectURL(link.href); toast('生成图已下载'); });
 
-$('#downloadBtn').addEventListener('click', () => toast('尺寸表下载已准备（Demo）'));
-$('#customSize').addEventListener('click', () => toast('自定义尺寸面板将在下一版开放'));
-$('#manageDolls').addEventListener('click', () => toast('尺寸模板管理将在下一版开放'));
-$('#colorBtn').addEventListener('click', () => toast('配色方案将在生成服务接入后开放'));
-$('#editBreakdown').addEventListener('click', () => toast('点击下方组件可编辑拆解信息'));
+$('#downloadBtn').addEventListener('click', () => { const rows = [['部位','成衣尺寸','建议缝份'],['上衣胸围',$('#chest').textContent,'+ 0.3 cm'],['衣长',$('#length').textContent,'+ 0.3 cm'],['肩宽','4.8 cm','+ 0.3 cm'],['裙长',$('#skirtLength').textContent,'+ 0.3 cm'],['腰围','13.1 cm','+ 0.3 cm']]; const csv = '\ufeff' + rows.map(row => row.join(',')).join('\n'); const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); link.download = `${$('#projectName').value || '娃衣设计'}-尺寸表.csv`; link.click(); URL.revokeObjectURL(link.href); toast('尺寸表已下载'); });
+$('#customSize').addEventListener('click', () => $('#customSizePanel').classList.toggle('hidden'));
+$('#applyCustomSize').addEventListener('click', () => { const chest = Number($('#customChest').value) || 14.2; const waist = Number($('#customWaist').value) || 12.5; const hip = Number($('#customHip').value) || 15.1; $('#dollName').textContent = `自定义娃体 · 胸 ${chest} / 腰 ${waist} / 臀 ${hip} cm`; $('#chest').textContent = `${(chest + .8).toFixed(1)} cm`; $('#length').textContent = `${(chest * .52).toFixed(1)} cm`; toast('自定义尺寸已应用'); });
+$('#manageDolls').addEventListener('click', () => { $('#customSizePanel').classList.remove('hidden'); $('#customSizePanel').scrollIntoView({behavior:'smooth', block:'center'}); toast('已打开尺寸模板编辑'); });
+$('#colorBtn').addEventListener('click', () => $('#palettePanel').classList.toggle('hidden'));
+document.querySelectorAll('[data-palette]').forEach(button => button.addEventListener('click', () => { $('#description').value = `${$('#description').value}\n配色方向：${button.dataset.palette}`.trim(); toast(`已选择 ${button.dataset.palette}`); }));
+$('#editBreakdown').addEventListener('click', () => { document.querySelectorAll('#garmentList strong, #garmentList small').forEach(item => item.contentEditable = 'true'); $('#garmentList').classList.add('editing'); toast('组件已进入编辑状态，点击文字即可修改'); });
 $('#addGarment').addEventListener('click', () => {
   const row = document.createElement('div'); row.className = 'garment-row'; row.innerHTML = '<span class="drag">⠿</span><span class="garment-dot dot-white"></span><div><strong>新服装组件</strong><small>点击编辑材质与结构</small></div><span class="confidence">—</span><span>⌄</span>'; $('#garmentList').appendChild(row); toast('已添加服装组件');
 });
