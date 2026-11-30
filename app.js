@@ -60,7 +60,12 @@ $('#generateBtn').addEventListener('click', async () => {
   const referenceInstruction = dollReferenceImage ? 'Use the first image as the fashion design reference. Use the second image as the dollwear construction, scale and material realism reference.' : 'Use the fashion reference as the main design reference.';
   const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${referenceInstruction} ${presentation} Real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
   const model = $('#modelSelect').value;
-  button.innerHTML = '<span>◌</span> 正在生成预览…'; button.disabled = true;
+  const overlay = $('#generationOverlay'); const stage = $('#generationStage'); const detail = $('#generationDetail'); const progress = $('#generationProgress'); const elapsed = $('#generationElapsed');
+  const startedAt = Date.now(); let stageIndex = 0;
+  const stages = [['正在读取参考图…','整理现实穿搭与娃衣实物参考',18],['正在理解服装关系…','融合款式、比例和材质信息',36],['正在生成真实摄影…','模型正在绘制布料、缝线与光影',62],['正在优化细节…','检查娃衣比例和画面构图',84]];
+  const updateStage = () => { const current = stages[Math.min(stageIndex, stages.length - 1)]; stage.textContent = current[0]; detail.textContent = current[1]; progress.style.width = `${current[2]}%`; stageIndex += 1; };
+  overlay.classList.remove('hidden'); $('#generationModel').textContent = $('#modelSelect').selectedOptions[0].textContent; updateStage();
+  const timer = setInterval(() => { elapsed.textContent = `已用时 ${Math.floor((Date.now() - startedAt) / 1000)} 秒`; if (stageIndex < stages.length) updateStage(); }, 2600);
   try {
     const response = await fetch('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt, model, size:'1024x1024', referenceImage, referenceImages:dollReferenceImage ? [referenceImage, dollReferenceImage] : undefined})});
     const result = await response.json();
@@ -70,7 +75,7 @@ $('#generateBtn').addEventListener('click', async () => {
     $('#previewStage').style.backgroundImage = `url(${imageUrl})`; $('#previewStage').style.backgroundSize = 'cover'; $('#previewStage').style.backgroundPosition = 'center';
     document.querySelector('.doll-scene').style.display = 'none'; document.querySelector('.stage-grid').style.display = 'none'; toast('设计预览已更新');
   } catch (error) { toast(`生成失败：${error.message}`); }
-  button.innerHTML = '<span>✦</span> 重新生成预览'; button.disabled = false;
+  clearInterval(timer); overlay.classList.add('hidden'); button.innerHTML = '<span>✦</span> 重新生成预览'; button.disabled = false;
 });
 $('#saveBtn').addEventListener('click', () => {
   const saved = JSON.parse(localStorage.getItem('mini-form-designs') || '[]');
