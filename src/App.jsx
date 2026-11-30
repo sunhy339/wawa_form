@@ -7,7 +7,7 @@ import { Toast, Modal, ImageSlot, Range } from './components/UI';
 import { Sidebar } from './components/Sidebar';
 import { ProjectHeader } from './components/ProjectHeader';
 import { PreviewPanel } from './components/PreviewPanel';
-import { AssetModal } from './components/AssetModal';
+import { ProjectModal } from './components/ProjectModal';
 import { ReferencePanel } from './components/ReferencePanel';
 import { useGeneration } from './hooks/useGeneration';
 export default function App(){
