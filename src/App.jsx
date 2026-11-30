@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Check, ChevronDown, Download, HelpCircle, ImagePlus, Library, Maximize2, Palette, Ruler, Sparkles, X } from 'lucide-react';
+import { Archive, Check, Download, HelpCircle, ImagePlus, Library, Maximize2, Ruler, Sparkles, X } from 'lucide-react';
+import { OUTPUTS, MODELS, DOLLS } from './constants/design';
 import './app.css';
-
-const OUTPUTS = { wear: '实穿图', product: '产品图', poster: '海报图', detail: '细节图' };
-const MODELS = ['gpt-image-2','gpt-image-2.5-flare','gpt-image-2.5-sunburst','gpt-image-2.6-flare','gpt-image-2.6-sunburst'];
-const DOLLS = { '1/6': ['1/6 娃 · 标准女体','15.0 cm'], '1/12': ['1/12 娃 · 标准女体','7.5 cm'], BJD: ['BJD · 自定义模板','自定义'] };
 
 function Toast({ message }) { return message ? <div className="toast show">{message}</div> : null; }
 function Modal({ title, children, onClose }) { return <div className="modal-backdrop" onClick={onClose}><section className="modal-card" onClick={e=>e.stopPropagation()}><header><strong>{title}</strong><button className="icon-btn" onClick={onClose} aria-label="关闭"><X size={18}/></button></header>{children}</section></div>; }
