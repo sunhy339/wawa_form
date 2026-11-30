@@ -6,3 +6,5 @@ node_modules/
 assets-data/
 .vite.pid
 dist/
+
+.screenshots/
