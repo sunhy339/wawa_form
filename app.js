@@ -63,7 +63,7 @@ $('#generateBtn').addEventListener('click', async () => {
   const doll = document.querySelector('.doll-option.active')?.dataset.doll || '1/6';
   const description = $('#description').value.trim() || '学院风娃衣套装';
   const mode = document.querySelector('.mode-option.active')?.dataset.mode || 'dollwear';
-  const fidelity = $('#fidelityRange').value; const realism = $('#realismRange').value;
+  const outfitFidelity = $('#outfitFidelityRange').value; const dollwearStructure = $('#dollwearStructureRange').value; const realism = $('#realismRange').value;
   const selectedOutputs = [...document.querySelectorAll('.output-option.active')].map(option => option.dataset.output); const outputType = selectedOutputs.join('+') || 'wear';
   const poster = $('#posterToggle').checked;
   const presentation = poster || outputType === 'poster' ? 'Create an editorial product poster composition suitable for fashion social media, with intentional negative space for later typography, premium studio lighting and realistic photography.' : outputType === 'product' ? 'Create a realistic flat lay and product detail photograph.' : 'Create a realistic full body studio photograph of the doll wearing the outfit.';
@@ -73,7 +73,8 @@ $('#generateBtn').addEventListener('click', async () => {
   const garmentPrompt = hasAnalyzedBreakdown ? [...document.querySelectorAll('#garmentList .garment-row')].map((row, index) => { const text = row.innerText.replace(/\n/g, ' · '); return `component ${index + 1}: ${text}`; }).join('; ') : '';
   const posterBrief = $('#posterPrompt').value.trim();
   const posterInstruction = posterBrief ? `Poster direction from the user: ${posterBrief}. Expand this into a polished editorial art direction while keeping the dollwear as the hero subject.` : '';
-  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${garmentPrompt ? `The editable garment breakdown has priority: ${garmentPrompt}.` : ''} ${analysisContext ? `Additional analyzed design context: ${analysisContext}.` : ''} ${referenceInstruction} ${posterInstruction} ${presentation} Real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Reference fidelity: ${fidelity} percent. Photographic realism: ${realism} percent. Requested output views: ${selectedOutputs.join(', ')}. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
+  const prompt = `Create a highly realistic photograph, not an illustration or 2D render, of a ${doll} scale fashion doll wearing this outfit: ${description}. ${garmentPrompt ? `The editable garment breakdown has priority: ${garmentPrompt}.` : ''} ${analysisContext ? `Additional analyzed design context: ${analysisContext}.` : ''} ${referenceInstruction} ${posterInstruction} ${presentation} Real fabric weave, natural seams, tiny fasteners, believable scale, soft shadows, accurate material response, professional camera lens, high detail, no text, no recognizable real person. Design mode: ${mode}. Outfit design fidelity: ${outfitFidelity} percent. Dollwear structure reference: ${dollwearStructure} percent. Photographic realism: ${realism} percent. Requested output views: ${selectedOutputs.join(', ')}. Keep the outfit suitable for a small doll while preserving the requested design freedom.`;
+  const projectName = $('#projectName').value.trim() || `未命名设计 ${new Date().toLocaleDateString('zh-CN')}`;
   const model = $('#modelSelect').value;
   const overlay = $('#generationOverlay'); const stage = $('#generationStage'); const detail = $('#generationDetail'); const progress = $('#generationProgress'); const elapsed = $('#generationElapsed');
   const startedAt = Date.now(); let stageIndex = 0;
@@ -102,7 +103,7 @@ $('#generateBtn').addEventListener('click', async () => {
 $('#saveBtn').addEventListener('click', () => {
   const saved = JSON.parse(localStorage.getItem('mini-form-designs') || '[]');
   const doll = document.querySelector('.doll-option.active')?.dataset.doll || '1/6';
-  saved.unshift({id: Date.now(), title: $('.preview-caption strong').textContent, description: $('#description').value, doll, model: $('#modelSelect').value, savedAt: new Date().toISOString()});
+  saved.unshift({id: Date.now(), title: projectName, description: $('#description').value, doll, model: $('#modelSelect').value, outfitFidelity:$('#outfitFidelityRange').value, dollwearStructure:$('#dollwearStructureRange').value, savedAt: new Date().toISOString()});
   localStorage.setItem('mini-form-designs', JSON.stringify(saved.slice(0, 30)));
   toast('已保存到本机设计记录');
 });
