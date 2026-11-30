@@ -7,6 +7,7 @@ import { Toast, Modal, ImageSlot, Range } from './components/UI';
 import { Sidebar } from './components/Sidebar';
 import { ProjectHeader } from './components/ProjectHeader';
 import { PreviewPanel } from './components/PreviewPanel';
+import { AssetModal } from './components/AssetModal';
 import { ProjectModal } from './components/ProjectModal';
 import { ReferencePanel } from './components/ReferencePanel';
 import { useGeneration } from './hooks/useGeneration';
@@ -27,7 +28,7 @@ export default function App(){
  const {phase,elapsed,results,setResults,generate,cancel}=generation;
  async function analyzeClothing(){if(!fashion?.url)return notify('请先上传现实穿搭参考图');try{const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({referenceImage:fashion.url})});const data=await response.json();if(!response.ok)throw new Error(data?.error?.message||'解析失败');const text=(data.text||'').replace(/^```json\s*|\s*```$/g,'').trim();setAnalysis(JSON.parse(text));notify('服装解析完成')}catch(e){notify(e.message||'解析失败')}}
 
- async function openAssets(){try{const data=await (await fetch('/api/assets?type=all')).json();setAssets(data);setModal('assets')}catch{notify('资产库加载失败')}}
+ async function openAssets(){try{const response=await fetch('/api/assets?type=all');const data=await response.json();if(!response.ok||!Array.isArray(data))throw new Error('资产库数据格式错误');setAssets(data);setModal('assets')}catch(error){notify(error.message==='资产库数据格式错误'?'资产库数据格式错误，请检查后端服务':'资产库加载失败')}}
 async function useAsset(asset, role){const response=await fetch(asset.url);const blob=await response.blob();const reader=new FileReader();reader.onload=()=>{const value={url:reader.result,name:asset.name,assetId:asset.id};if(role==='fashion-reference')setFashion(value);else setDollwear(value);setModal(null);notify(`已设为${role==='fashion-reference'?'穿搭':'娃衣'}参考图`)};reader.readAsDataURL(blob)}
  async function deleteAsset(asset){if(!window.confirm(`删除 ${asset.name}？`))return;await fetch(`/api/assets/${asset.id}`,{method:'DELETE'});setAssets(v=>v.filter(x=>x.id!==asset.id));notify('资产已删除')}
  async function editAsset(asset){const name=window.prompt('资产名称',asset.name);if(name===null)return;const tags=window.prompt('标签（逗号分隔）',(asset.tags||[]).join(','));if(tags===null)return;const updated=await(await fetch(`/api/assets/${asset.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,tags:tags.split(',').map(x=>x.trim()).filter(Boolean)})})).json();setAssets(v=>v.map(x=>x.id===asset.id?updated:x));notify('资产信息已更新')}
