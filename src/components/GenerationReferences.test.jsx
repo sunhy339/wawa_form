@@ -49,9 +49,9 @@ describe('generation reference roles', () => {
     expect(body.prompt).toContain('first reference image is the human fashion reference');
     expect(body.prompt).toContain('second reference image is the dollwear reference');
     expect(body.prompt).toContain('head-to-body and limb proportions');
-    expect(body.prompt).toContain('measurements are secondary scale guidance only');
-    expect(body.prompt).not.toContain('body length');
-    expect(body.prompt).not.toContain('leg length');
+    expect(body.prompt).toContain('Measurements are secondary scale guidance only');
+    expect(body.prompt).toContain('torso length');
+    expect(body.prompt).toContain('never lengthen the torso');
     expect(body.prompt).toContain('infer cropped areas conservatively');
   });
 
@@ -67,6 +67,8 @@ describe('generation reference roles', () => {
     const body = await generateWithReferences({ fashion: false, dollwear: true });
     expect(body.referenceImages).toHaveLength(1);
     expect(body.prompt).toContain('dollwear reference image is authoritative');
+    expect(body.prompt).toContain('torso length');
+    expect(body.prompt).toContain('never lengthen the torso');
   });
 
   it('uses generation from selected type and measurements when there are no images', async () => {
