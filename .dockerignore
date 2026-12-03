@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.arch
+assets-data
+*.log
+*.pid
+*.ps1
+.screenshots

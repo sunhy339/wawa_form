@@ -11,9 +11,12 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
+    "jszip": "^3.10.2",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "react-easy-crop": "^6.2.5",
+    "sonner": "^2.0.8",
     "vite": "latest"
   },
   "devDependencies": {

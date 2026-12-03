@@ -8,3 +8,6 @@ assets-data/
 dist/
 
 .screenshots/
+.arch/
+*.ps1
+
